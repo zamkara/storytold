@@ -6,8 +6,10 @@ COMMUNITY_APPS={
     'solidcraft':('tangency-labs/solidcraft','solidcraft'),
     'fieldcraft':('tangency-labs/fieldcraft','fieldcraft'),
     'pcbcraft':('tangency-labs/pcbcraft','pcbcraft'),
+    'mailcraft':('UCSLabs/mailcraft','craft'),
+    'notecraft':('AlienTechSoftware/notecraft','notecraft'),
 }
-BUILDERS=('craft','tauri','solidcraft','fieldcraft','pcbcraft')
+BUILDERS=('craft','tauri','solidcraft','fieldcraft','pcbcraft','notecraft')
 
 def load_apps(path=None,include_pending=False):
     apps=json.loads((path or HERE/'apps.json').read_text())

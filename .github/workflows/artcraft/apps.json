@@ -159,5 +159,18 @@
     "repo": "storytold/stencilcraft",
     "description": "Native stencil design and cutting preparation application",
     "audio": false
+  },
+  "mailcraft": {
+    "repo": "UCSLabs/mailcraft",
+    "description": "Native mail, calendar and contacts application",
+    "audio": false,
+    "app_id": "io.github.billsecond.mailcraft"
+  },
+  "notecraft": {
+    "repo": "AlienTechSoftware/notecraft",
+    "description": "Native local-first note-taking and notebook application",
+    "audio": true,
+    "kind": "notecraft",
+    "mime": false
   }
 }
