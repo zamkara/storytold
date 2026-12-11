@@ -5,9 +5,9 @@ HERE=pathlib.Path(__file__).resolve().parent
 COMMUNITY_APPS={
     'solidcraft':('tangency-labs/solidcraft','solidcraft'),
     'fieldcraft':('tangency-labs/fieldcraft','fieldcraft'),
-    'pcbcraft':('tangency-labs/pcbcraft','craft'),
+    'pcbcraft':('tangency-labs/pcbcraft','pcbcraft'),
 }
-BUILDERS=('craft','tauri','solidcraft','fieldcraft')
+BUILDERS=('craft','tauri','solidcraft','fieldcraft','pcbcraft')
 
 def load_apps(path=None,include_pending=False):
     apps=json.loads((path or HERE/'apps.json').read_text())
