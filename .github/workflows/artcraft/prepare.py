@@ -59,6 +59,8 @@ def build_metadata(config,cargo,repo,sha):
     if config.get('kind')=='tauri':
         tauri=json.loads(content(repo,config['crate_path']+'/tauri.conf.json',sha))
         return str(tauri['version']),str(tauri['identifier']),''
+    if config.get('kind')=='pcbcraft':
+        return str(cargo['workspace']['package']['version']),'io.tangencylabs.pcbcraft',''
     if config.get('kind') in ('solidcraft','fieldcraft'):
         env=content(repo,'packaging/env.sh',sha)
         match=re.search(r'^APP_ID=([a-zA-Z0-9_.-]+)$',env,re.M)
@@ -148,11 +150,19 @@ def main():
         data=request(url);(directory/'patch_updater.py').write_bytes(data)
         sources.append('patch_updater.py::'+url);checksums.append(hashlib.sha256(data).hexdigest())
     # Follow official build features without adding a distro-specific fork.
-    linux_script=content(repo,'packaging/linux/package.sh',sha) if config.get('kind')!='tauri' else ''
+    linux_script=content(repo,'packaging/linux/package.sh',sha) if state['kind'] not in ('tauri','pcbcraft') else ''
     features=' --features heif' if '--features heif' in linux_script else ''
     replacements={'APP':args.app,'PKGVER':pkgver,'PKGREL':str(pkgrel),'DESCRIPTION':shlex.quote(config['description']),'URL':shlex.quote('https://github.com/'+repo),'FONT_LICENSE':" 'OFL-1.1'" if fonts else '', 'AUDIO':" 'alsa-lib'" if config['audio'] else '', 'SHA':sha,'FONT_SHA':shlex.quote(fonts),'UPSTREAM_VERSION':shlex.quote(version),'BUILD_DATE':state['commit_date'][:10],'SOURCES':'\n        '.join(shlex.quote(x) for x in sources),'CHECKSUMS':'\n            '.join(shlex.quote(x) for x in checksums),'ENV_PREFIX':args.app.upper(),'FEATURES':features}
     binary=config.get('binary',args.app)
+    appstream = """  install -d "$pkgdir/usr/share/metainfo" "$pkgdir/usr/share/icons"
+  sed -e "s/@VERSION@/$_upstream_version/g" -e "s/@DATE@/$_build_date/g" \
+    "packaging/linux/$app_id.metainfo.xml.in" > "$pkgdir/usr/share/metainfo/$app_id.metainfo.xml"
+  cp -a assets/app-icon/hicolor "$pkgdir/usr/share/icons/" """
+    if state['kind']=='pcbcraft':
+        appstream = """  install -Dm644 "crates/app/assets/icon/$app_id.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
+  install -Dm644 "crates/app/assets/icon/$app_id-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$app_id.png" """
     replacements.update(
+        APPSTREAM_INSTALL=appstream.rstrip(),
         SOURCE_DIR=repo.split('/')[-1], BINARY=binary, APP_ID=shlex.quote(app_id),
         PACKAGE_DEPENDENCY=" 'artcraft-package-bridge'" if config.get('package_updater') else '',
         UPDATER_ENV=('  export ARTCRAFT_PACKAGE_BRIDGE=/usr/lib/artcraft/package-bridge\n  export ARTCRAFT_PACKAGE_NAME='+shlex.quote(args.app)) if config.get('package_updater') else '',

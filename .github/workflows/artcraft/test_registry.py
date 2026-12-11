@@ -4,19 +4,13 @@ import registry,prepare
 class RegistryTests(unittest.TestCase):
     def test_registry_contains_all_supported_upstream_apps(self):
         apps=registry.load_apps()
-        self.assertEqual(len(apps),21)
+        self.assertEqual(len(apps),25)
         self.assertNotIn('artcraft',apps)
         self.assertEqual(apps['artcraft-studio']['repo'],'storytold/artcraft')
         self.assertEqual(apps['artcraft-launcher']['repo'],'storytold/craft-launcher')
         self.assertEqual(apps['figcraft']['repo'],'storytold/figcraft')
-        for name in ['texturecraft','materialcraft','craft-anything','fieldcraft']:
+        for name in ['texturecraft','materialcraft','craft-anything','fieldcraft','anicraft','loopcraft','stencilcraft','pcbcraft']:
             self.assertIn(name,apps)
-    def test_pending_apps_are_registered_but_not_built(self):
-        apps=registry.load_apps();all_apps=registry.load_apps(include_pending=True)
-        self.assertEqual(len(all_apps),23)
-        for name in ['anicraft','pcbcraft']:
-            self.assertIn(name,all_apps)
-            self.assertNotIn(name,apps)
     def test_manager_name_is_reserved(self):
         with tempfile.TemporaryDirectory() as folder:
             path=pathlib.Path(folder)/'apps.json';path.write_text(json.dumps({'artcraft':{'repo':'storytold/artcraft','description':'App'}}))

@@ -132,14 +132,14 @@
   "anicraft": {
     "repo": "storytold/anicraft",
     "description": "Native 2D vector animation application",
-    "audio": true,
-    "pending": true
+    "audio": true
   },
   "pcbcraft": {
     "repo": "tangency-labs/pcbcraft",
     "description": "Native electronics design automation application",
     "audio": false,
-    "pending": true
+    "kind": "pcbcraft",
+    "mime": false
   },
   "artcraft-launcher": {
     "repo": "storytold/craft-launcher",
@@ -149,5 +149,15 @@
     "env_prefix": "ARTCRAFT_LAUNCHER",
     "cli": false,
     "mime": false
+  },
+  "loopcraft": {
+    "repo": "storytold/loopcraft",
+    "description": "Native music production and beat-making application",
+    "audio": true
+  },
+  "stencilcraft": {
+    "repo": "storytold/stencilcraft",
+    "description": "Native stencil design and cutting preparation application",
+    "audio": false
   }
 }

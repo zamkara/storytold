@@ -21,14 +21,23 @@ def transform(lib,updater):
         let result = std::process::Command::new(helper).args(["check", package]).output()
             .map_err(|e| format!("could not check native package updates: {e}"))?;
         if !result.status.success() {
-            return Err(String::from_utf8_lossy(&result.stderr).trim().to_string());
+            return Err(String::from_utf8_lossy(&result.stderr).trim().to_string().into());
         }
-        return serde_json::from_slice(&result.stdout).map_err(|e| format!("invalid native release: {e}"));
+        return Ok(serde_json::from_slice(&result.stdout).map_err(|e| format!("invalid native release: {e}"))?);
     }
 '''
-    # craft-update 0.1.0 changed relaunch_after_exit from Result<(), String> to Restart.
     restart='relaunch_after_exit(app, std::process::id(), &[exe.as_os_str()])'
-    if 'pub struct Restart' in updater or re.search(r'fn relaunch_after_exit\([^{}]*?\) -> Restart',updater):restart+='.start()'
+    # Patch the deepest entry point because the UI can prepare a restart directly.
+    if 'pub fn prepare_update_with_options(' in updater:
+        entry=r'pub fn prepare_update_with_options\([^{}]*?\) -> Result<Restart, String> \{'
+    elif 'pub fn prepare_update(' in updater:
+        entry=r'pub fn prepare_update\([^{}]*?\) -> Result<Restart, String> \{'
+    else:
+        entry=r'pub fn update\([^{}]*?\) -> Result<\(\), String> \{'
+        if 'pub struct Restart' in updater or re.search(r'fn relaunch_after_exit\([^{}]*?\) -> Restart',updater):
+            restart+='.start()'
+    if 'Result<Restart' in entry:
+        restart='Ok('+restart+')'
     install='''
     #[cfg(target_os = "linux")]
     if let (Some(helper), Some(package)) = (option_env!("ARTCRAFT_PACKAGE_BRIDGE"), option_env!("ARTCRAFT_PACKAGE_NAME")) {
@@ -45,12 +54,15 @@ def transform(lib,updater):
         return @RESTART@;
     }
 '''.replace('@RESTART@',restart)
-    lib=inject(lib,r'pub fn check_for_update\([^{}]*?\) -> Result<Option<Release>, String> \{',check)
-    updater=inject(updater,r'pub fn update\([^{}]*?\) -> Result<\(\), String> \{',install)
+    lib=inject(lib,r'pub fn check_for_update\([^{}]*?\) -> Result<Option<Release>, (?:String|CheckError)> \{',check)
+    updater=inject(updater,entry,install)
     return lib,updater
 
 
 def transform_solid(update,install):
+    release=re.search(r'pub struct Release \{([^}]+)\}',update)
+    if not release:raise ValueError('Unsupported SolidCraft release layout')
+    from_feed=', from_feed: false' if 'pub from_feed: bool' in release[1] else ''
     update=inject(update,r'fn fetch_latest\([^{}]*?\) -> Result<Release, FetchError> \{','''
     #[cfg(target_os = "linux")]
     if let (Some(helper), Some(package)) = (option_env!("ARTCRAFT_PACKAGE_BRIDGE"), option_env!("ARTCRAFT_PACKAGE_NAME")) {
@@ -65,9 +77,9 @@ def transform_solid(update,install):
         return Ok(Release { tag: format!("v{version}"), name: format!("SolidCraft {version}"),
             notes: value.get("notes").and_then(serde_json::Value::as_str).unwrap_or("").to_string(),
             page: value.get("html_url").and_then(serde_json::Value::as_str).unwrap_or("https://github.com/zamkara/storytold/releases/latest").to_string(),
-            assets: Vec::new() });
+            assets: Vec::new()@FROM_FEED@ });
     }
-''')
+'''.replace('@FROM_FEED@',from_feed))
     update=inject(update,r'pub fn install_method\([^{}]*?\) -> Option<install::Method> \{','''
     #[cfg(target_os = "linux")]
     if option_env!("ARTCRAFT_PACKAGE_BRIDGE").is_some() {
@@ -87,11 +99,13 @@ def transform_solid(update,install):
     return update,install
 
 
-def invalidate_updater_cache():
+def invalidate_updater_cache(packages=()):
     # Cargo treats Git dependencies as immutable: editing a checkout does not make
     # an existing fingerprint stale. Remove this crate's compiled artifacts so
     # Cargo recompiles it and its dependants with the injected code and env vars.
-    subprocess.run(['cargo','clean','--release','--locked','--offline','--package','craft-update'],check=True)
+    selectors=[item['id'] for item in packages] if len(packages)>1 else ['craft-update']
+    subprocess.run(['cargo','clean','--release','--locked','--offline',
+                    *[part for selector in selectors for part in ('--package',selector)]],check=True)
 
 
 def main():
@@ -123,7 +137,19 @@ def main():
         changed=transform(*originals)
         for name,text in zip(['lib.rs','self_update.rs'],changed):
             (root/'src'/name).write_text(text)
+        detect=root/'src/self_update/detect.rs'
+        if detect.is_file():
+            relative=detect.relative_to(checkout).as_posix()
+            original=subprocess.check_output(['git','-C',str(checkout),'show','HEAD:'+relative],text=True)
+            detect.write_text(inject(original,r'pub\(super\) fn current_at\([^{}]*?\) -> Option<Install> \{','''
+    #[cfg(target_os = "linux")]
+    if let Some(package) = option_env!("ARTCRAFT_PACKAGE_NAME") {
+        if exe == Path::new("/usr/bin").join(package) {
+            return Some(Install::Standalone(exe.to_path_buf()));
+        }
+    }
+'''))
         print('Integrated locked updater:',item['source'])
-    invalidate_updater_cache()
+    invalidate_updater_cache(packages)
 
 if __name__=='__main__':main()
