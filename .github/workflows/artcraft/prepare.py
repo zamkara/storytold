@@ -59,6 +59,8 @@ def build_metadata(config,cargo,repo,sha):
     if config.get('kind')=='tauri':
         tauri=json.loads(content(repo,config['crate_path']+'/tauri.conf.json',sha))
         return str(tauri['version']),str(tauri['identifier']),''
+    if config.get('kind')=='notecraft':
+        return str(cargo['workspace']['package']['version']),'com.alientechsoftware.notecraft',''
     if config.get('kind')=='pcbcraft':
         return str(cargo['workspace']['package']['version']),'io.tangencylabs.pcbcraft',''
     if config.get('kind') in ('solidcraft','fieldcraft'):
@@ -66,7 +68,7 @@ def build_metadata(config,cargo,repo,sha):
         match=re.search(r'^APP_ID=([a-zA-Z0-9_.-]+)$',env,re.M)
         if not match:raise ValueError(f'Missing upstream {config["kind"]} application ID')
         return str(cargo['workspace']['package']['version']),match.group(1),''
-    return str(cargo['workspace']['package']['version']),'ai.storyteller.'+binary,font_commit(content(repo,'.github/workflows/release.yml',sha))
+    return str(cargo['workspace']['package']['version']),config.get('app_id','ai.storyteller.'+binary),font_commit(content(repo,'.github/workflows/release.yml',sha))
 
 def font_commit(workflow):
     shared=re.search(r'craft-fonts-ref:\s*[\'\"]?([0-9a-f]{40})',workflow)
@@ -154,14 +156,28 @@ def main():
     features=' --features heif' if '--features heif' in linux_script else ''
     replacements={'APP':args.app,'PKGVER':pkgver,'PKGREL':str(pkgrel),'DESCRIPTION':shlex.quote(config['description']),'URL':shlex.quote('https://github.com/'+repo),'FONT_LICENSE':" 'OFL-1.1'" if fonts else '', 'AUDIO':" 'alsa-lib'" if config['audio'] else '', 'SHA':sha,'FONT_SHA':shlex.quote(fonts),'UPSTREAM_VERSION':shlex.quote(version),'BUILD_DATE':state['commit_date'][:10],'SOURCES':'\n        '.join(shlex.quote(x) for x in sources),'CHECKSUMS':'\n            '.join(shlex.quote(x) for x in checksums),'ENV_PREFIX':args.app.upper(),'FEATURES':features}
     binary=config.get('binary',args.app)
-    appstream = """  install -d "$pkgdir/usr/share/metainfo" "$pkgdir/usr/share/icons"
+    build_stage = ''
+    appstream = r"""  install -d "$pkgdir/usr/share/metainfo" "$pkgdir/usr/share/icons"
   sed -e "s/@VERSION@/$_upstream_version/g" -e "s/@DATE@/$_build_date/g" \
     "packaging/linux/$app_id.metainfo.xml.in" > "$pkgdir/usr/share/metainfo/$app_id.metainfo.xml"
-  cp -a assets/app-icon/hicolor "$pkgdir/usr/share/icons/" """
+  cp -a assets/app-icon/hicolor "$pkgdir/usr/share/icons/"
+"""
     if state['kind']=='pcbcraft':
         appstream = """  install -Dm644 "crates/app/assets/icon/$app_id.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$app_id.svg"
-  install -Dm644 "crates/app/assets/icon/$app_id-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$app_id.png" """
+  install -Dm644 "crates/app/assets/icon/$app_id-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$app_id.png"
+"""
+    if state['kind']=='notecraft':
+        if 'FEATURES=(--features notecraft/voice)' not in linux_script:
+            raise ValueError('Unsupported NoteCraft Linux feature layout')
+        features = ' --features notecraft/voice'
+        build_stage = (
+            '  DIST="$srcdir/notecraft-dist" CMAKE_BUILD_PARALLEL_LEVEL="$CARGO_BUILD_JOBS" '
+            'bash packaging/linux/package.sh --skip-build --formats tar'
+        )
+        appstream = '  cp -a "$CARGO_TARGET_DIR/linux-package/root/usr/." "$pkgdir/usr/"'
     replacements.update(
+        FEATURES=features,
+        BUILD_STAGE=build_stage,
         APPSTREAM_INSTALL=appstream.rstrip(),
         SOURCE_DIR=repo.split('/')[-1], BINARY=binary, APP_ID=shlex.quote(app_id),
         PACKAGE_DEPENDENCY=" 'artcraft-package-bridge'" if config.get('package_updater') else '',

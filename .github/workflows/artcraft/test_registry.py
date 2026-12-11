@@ -4,12 +4,12 @@ import registry,prepare
 class RegistryTests(unittest.TestCase):
     def test_registry_contains_all_supported_upstream_apps(self):
         apps=registry.load_apps()
-        self.assertEqual(len(apps),25)
+        self.assertEqual(len(apps),27)
         self.assertNotIn('artcraft',apps)
         self.assertEqual(apps['artcraft-studio']['repo'],'storytold/artcraft')
         self.assertEqual(apps['artcraft-launcher']['repo'],'storytold/craft-launcher')
         self.assertEqual(apps['figcraft']['repo'],'storytold/figcraft')
-        for name in ['texturecraft','materialcraft','craft-anything','fieldcraft','anicraft','loopcraft','stencilcraft','pcbcraft']:
+        for name in ['texturecraft','materialcraft','craft-anything','fieldcraft','anicraft','loopcraft','stencilcraft','pcbcraft','mailcraft','notecraft']:
             self.assertIn(name,apps)
     def test_manager_name_is_reserved(self):
         with tempfile.TemporaryDirectory() as folder:

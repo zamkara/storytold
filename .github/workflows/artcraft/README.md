@@ -44,9 +44,8 @@ source checksums, and publishes it only as part of a complete validated suite.
 SolidCraft is the community parametric 3D CAD application from
 `tangency-labs/solidcraft`. Its dedicated source recipe preserves the upstream
 application ID, desktop and MIME integration, exported icons, CLI compatibility
-shim and attribution notices. AniCraft is not registered while its repository
-has no source to build.
-
+shim and attribution notices. The suite also builds AniCraft, LoopCraft,
+StencilCraft, PCBCraft, MailCraft, and NoteCraft from their upstream repositories.
 
 ArtCraft Launcher is also built from `storytold/craft-launcher`, without source
 changes, as `artcraft-launcher`. It has no extra `-cli` binary and does not replace

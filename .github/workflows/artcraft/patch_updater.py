@@ -138,13 +138,17 @@ def main():
         for name,text in zip(['lib.rs','self_update.rs'],changed):
             (root/'src'/name).write_text(text)
         detect=root/'src/self_update/detect.rs'
-        if detect.is_file():
-            relative=detect.relative_to(checkout).as_posix()
-            original=subprocess.check_output(['git','-C',str(checkout),'show','HEAD:'+relative],text=True)
-            detect.write_text(inject(original,r'pub\(super\) fn current_at\([^{}]*?\) -> Option<Install> \{','''
+        detection=detect if detect.is_file() else root/'src/self_update.rs'
+        if detect.is_file() or 'fn current_at(' in changed[1]:
+            if detection==detect:
+                relative=detect.relative_to(checkout).as_posix()
+                source=subprocess.check_output(['git','-C',str(checkout),'show','HEAD:'+relative],text=True)
+            else:
+                source=changed[1]
+            detection.write_text(inject(source,r'(?:pub\(super\) )?fn current_at\([^{}]*?\) -> Option<Install> \{','''
     #[cfg(target_os = "linux")]
     if let Some(package) = option_env!("ARTCRAFT_PACKAGE_NAME") {
-        if exe == Path::new("/usr/bin").join(package) {
+        if exe == std::path::Path::new("/usr/bin").join(package) {
             return Some(Install::Standalone(exe.to_path_buf()));
         }
     }

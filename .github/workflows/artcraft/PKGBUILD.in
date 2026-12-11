@@ -43,6 +43,7 @@ build() {
   _build_env
 @UPDATER_PATCH@
   cargo build --release --locked @CARGO_PACKAGES@@FEATURES@
+@BUILD_STAGE@
 }
 
 check() {
